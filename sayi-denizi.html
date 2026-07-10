@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sayı Denizi</title>
+<!-- Kazanım: MAT.3.1.1 (ekranda gösterilmez) -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:"Comic Sans MS", cursive; }
+  html,body { height:100%; overflow:hidden; }
+  body { background-color:#7ec8e3; background-image:url('1.png');
+         background-size:cover; background-position:center;
+         display:flex; align-items:center; justify-content:center; }
+  #game { width:60%; height:96vh; max-height:96vh;
+    background:linear-gradient(180deg,#e6f7ff 0%,#c9ecff 60%,#a5d8f3 100%);
+    border:6px solid #1d7fb8; border-radius:24px;
+    box-shadow:0 12px 30px rgba(0,0,0,.3);
+    display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  @media (max-width:1000px){ #game{ width:92%; } }
+  .ekran { display:none; flex:1; flex-direction:column; align-items:center; justify-content:center;
+           padding:clamp(10px,2vh,24px); text-align:center; overflow:hidden; min-height:0; }
+  .ekran.aktif { display:flex; }
+  h1 { color:#0b5d8a; font-size:clamp(24px,3.4vw,42px); text-shadow:2px 2px 0 #fff; }
+  .alt-yazi { color:#0b5d8a; font-size:clamp(13px,1.6vw,18px); margin:clamp(6px,1vh,12px) 0; opacity:.9; }
+  .buyuk-btn { background:linear-gradient(180deg,#ffd43b,#fab005); color:#5a3d00;
+    border:3px solid #d68f00; border-radius:16px; cursor:pointer;
+    padding:clamp(10px,1.6vh,16px) clamp(24px,3vw,44px);
+    font-size:clamp(16px,2vw,24px); font-weight:bold; margin:clamp(4px,.8vh,8px);
+    box-shadow:0 5px 0 #b47600; transition:transform .1s; }
+  .buyuk-btn:hover { transform:translateY(-2px); }
+  .buyuk-btn:active { transform:translateY(2px); box-shadow:0 2px 0 #b47600; }
+  .ikincil-btn { background:#fff; color:#0b5d8a; border:3px solid #1d7fb8; border-radius:16px;
+    cursor:pointer; padding:clamp(8px,1.4vh,14px) clamp(18px,2.4vw,34px);
+    font-size:clamp(14px,1.7vw,20px); font-weight:bold; margin:clamp(4px,.8vh,8px); }
+  #ilerleme { font-size:clamp(13px,1.5vw,17px); color:#0b5d8a; font-weight:bold; margin-bottom:clamp(4px,.8vh,8px); }
+  #soruGorsel { width:min(92%,560px); }
+  #soruGorsel svg { width:100%; height:auto; max-height:26vh; }
+  #soruMetin { background:#fff; border:4px solid #1d7fb8; border-radius:18px;
+    padding:clamp(10px,1.6vh,16px) clamp(14px,2vw,24px);
+    font-size:clamp(18px,2.4vw,30px); font-weight:bold; color:#0b5d8a;
+    margin:clamp(6px,1vh,12px) 0; max-width:94%; }
+  #secenekler { display:grid; grid-template-columns:1fr 1fr; gap:clamp(6px,1vh,12px); width:min(92%,560px); }
+  .secenek-btn { background:linear-gradient(180deg,#4dabf7,#1d7fb8); color:#fff; border:3px solid #0b5d8a;
+    border-radius:14px; cursor:pointer; padding:clamp(8px,1.5vh,15px);
+    font-size:clamp(16px,2vw,24px); font-weight:bold; box-shadow:0 4px 0 rgba(0,0,0,.25); transition:transform .1s; }
+  .secenek-btn.uzun { font-size:clamp(12px,1.5vw,17px); }
+  .secenek-btn:hover:not(:disabled) { transform:translateY(-2px); }
+  .secenek-btn:disabled { cursor:default; }
+  .secenek-btn.elendi { opacity:.32; background:#adb5bd; border-color:#868e96; box-shadow:none; }
+  .secenek-btn.dogru { background:linear-gradient(180deg,#51cf66,#2f9e44); border-color:#237032; animation:zipla .45s; }
+  @keyframes zipla { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+  #geriBildirim { min-height:clamp(20px,3vh,28px); font-size:clamp(13px,1.6vw,18px);
+    color:#0b5d8a; font-weight:bold; margin-top:clamp(4px,.8vh,8px); }
+  .yildizlar { font-size:clamp(40px,6vw,66px); margin:clamp(4px,1vh,10px) 0; letter-spacing:6px; }
+  .skor-kutu { background:#fff; border:3px solid #fab005; border-radius:16px;
+    padding:clamp(8px,1.4vh,14px) clamp(16px,2.4vw,28px);
+    font-size:clamp(14px,1.7vw,19px); color:#5a3d00; font-weight:bold; margin:clamp(4px,.8vh,10px) 0; }
+  #modalArka { display:none; position:absolute; inset:0; background:rgba(0,0,0,.5); z-index:40;
+               align-items:center; justify-content:center; }
+  #modalArka.aktif { display:flex; }
+  #modalKutu { background:#fff; border:4px solid #1d7fb8; border-radius:20px; width:min(88%,520px);
+    max-height:80%; overflow:auto; padding:clamp(14px,2.4vh,24px); text-align:left; }
+  #modalKutu h2 { text-align:center; color:#0b5d8a; margin-bottom:8px; font-size:clamp(18px,2.2vw,26px); }
+  #modalKutu p { color:#0b5d8a; font-size:clamp(13px,1.5vw,17px); margin:6px 0; }
+  .konfeti { position:absolute; top:-20px; border-radius:3px; z-index:30; animation:dus linear forwards; }
+  @keyframes dus { to { transform:translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="ekran aktif" id="girisEkrani">
+    <h1>🐬 Sayı Denizi</h1>
+    <p class="alt-yazi">Bilge Yunus'la üç basamaklı sayıları okuyup yazmayı öğren!</p>
+    <div id="girisGorsel"></div>
+    <button class="buyuk-btn" onclick="playClickSound(); oyunaBasla()">Başla ▶</button>
+    <button class="ikincil-btn" onclick="playClickSound(); document.getElementById('modalArka').classList.add('aktif')">Nasıl Oynanır?</button>
+  </div>
+  <div class="ekran" id="oyunEkrani">
+    <div id="ilerleme"></div>
+    <div id="soruGorsel"></div>
+    <div id="soruMetin"></div>
+    <div id="secenekler"></div>
+    <div id="geriBildirim"></div>
+  </div>
+  <div class="ekran" id="bitisEkrani">
+    <h1>🎉 Tebrikler!</h1>
+    <p class="alt-yazi" id="bitisMesaj"></p>
+    <div class="yildizlar" id="bitisYildiz"></div>
+    <div class="skor-kutu" id="bitisSkor"></div>
+    <button class="buyuk-btn" onclick="playClickSound(); oyunaBasla()">Tekrar Oyna 🔄</button>
+  </div>
+  <div id="modalArka">
+    <div id="modalKutu">
+      <h2>Nasıl Oynanır? 🧭</h2>
+      <p>1️⃣ Bazen okunuşu verilir, sayıyı bulursun; bazen sayı verilir, okunuşunu bulursun.</p><p>2️⃣ Doğru seçeneğe tıkla.</p><p>3️⃣ Yanlış seçenek söner, tekrar deneyebilirsin.</p><p>4️⃣ 10 soruyu bitirince yıldızlarını kazan! ⭐</p>
+      <div style="text-align:center;margin-top:10px">
+        <button class="buyuk-btn" onclick="playClickSound(); document.getElementById('modalArka').classList.remove('aktif')">Anladım!</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* SES EFEKTLERİ: playClickSound, playCorrectSound, playWrongSound, playWinSound */
+let _actx=null;
+function sesCtx(){ if(!_actx) _actx=new (window.AudioContext||window.webkitAudioContext)(); return _actx; }
+function nota(f,s,t,v,g){ const c=sesCtx(),o=c.createOscillator(),gn=c.createGain();
+  o.type=t; o.frequency.value=f; gn.gain.setValueAtTime(v,c.currentTime+g);
+  gn.gain.exponentialRampToValueAtTime(.001,c.currentTime+g+s);
+  o.connect(gn); gn.connect(c.destination); o.start(c.currentTime+g); o.stop(c.currentTime+g+s+.05); }
+function playClickSound(){ nota(640,.09,'triangle',.12,0); }
+function playCorrectSound(){ nota(523,.14,'sine',.16,0); nota(659,.14,'sine',.16,.12); nota(784,.22,'sine',.16,.24); }
+function playWrongSound(){ nota(220,.22,'sine',.10,0); nota(185,.26,'sine',.08,.14); }
+function playWinSound(){ [523,659,784,1047].forEach((f,i)=>nota(f,.2,'triangle',.15,i*.15)); nota(1319,.4,'sine',.14,.62); }
+
+const TOPLAM_SORU = 10;
+function rasgele(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function karistir(d){ return d.sort(()=>Math.random()-.5); }
+function secenekYap(cevap, adaylar, uretici){
+  const set=new Set([cevap]);
+  adaylar.forEach(a=>{ if(set.size<4 && a!==cevap && a!==null && a!==undefined) set.add(a); });
+  let g=0; while(set.size<4 && g++<300){ const a=uretici(); if(a!==cevap) set.add(a); }
+  return karistir([...set]);
+}
+/* Sayıyı TDK'ye uygun yazıya çevirme (999 999'a kadar) */
+function yazi(n){
+  const bir=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz'];
+  const on=['','on','yirmi','otuz','kırk','elli','altmış','yetmiş','seksen','doksan'];
+  function yuzler(x){ let s=''; const y=Math.floor(x/100),o=Math.floor(x%100/10),b=x%10;
+    if(y===1)s='yüz'; else if(y>1)s=bir[y]+' yüz';
+    if(o)s+=(s?' ':'')+on[o]; if(b)s+=(s?' ':'')+bir[b]; return s; }
+  if(n===0) return 'sıfır';
+  const binler=Math.floor(n/1000), kalan=n%1000; let s='';
+  if(binler===1)s='bin'; else if(binler>1)s=yuzler(binler)+' bin';
+  if(kalan)s+=(s?' ':'')+yuzler(kalan); return s;
+}
+function fmt(n){ return n.toLocaleString('tr-TR'); }
+
+
+const GIRIS_GORSEL='<svg viewBox="0 0 120 80" width="150">'
+ +'<path d="M8 46 Q30 12 72 20 Q104 26 112 46 Q98 64 64 62 Q28 60 8 46 Z" fill="#4dabf7" stroke="#1d7fb8" stroke-width="3"/>'
+ +'<path d="M58 20 L66 4 L74 22 Z" fill="#4dabf7" stroke="#1d7fb8" stroke-width="3"/>'
+ +'<circle cx="92" cy="38" r="4" fill="#0b3d5c"/>'
+ +'<path d="M100 48 q8 4 14 0" stroke="#0b3d5c" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+function celdiriciler(n){
+  const s=String(n).split('');
+  const takas=Number(s[1]+s[0]+s[2]);
+  const takas2=Number(s[0]+s[2]+s[1]);
+  return [takas, takas2, n+100, n-100, n+10, n-10].filter(x=>x>=100&&x<=999);
+}
+function soruUret(){
+  const n=rasgele(100,999);
+  const yon=Math.random()<0.5;
+  const secenekSayilar=secenekYap(n, karistir(celdiriciler(n)), ()=>rasgele(100,999));
+  if(yon){
+    return { gorsel:'', metin:'"'+yazi(n)+'" hangi sayıdır?', secenekler:secenekSayilar, cevap:n };
+  } else {
+    return { gorsel:'', metin:String(n)+' sayısının okunuşu hangisidir?',
+             secenekler:secenekSayilar, cevap:n, goster:(x)=>yazi(x) };
+  }
+}
+
+
+/* OYUN AKIŞI */
+let oyun=null;
+function ekranGoster(id){ document.querySelectorAll('.ekran').forEach(e=>e.classList.remove('aktif'));
+  document.getElementById(id).classList.add('aktif'); }
+function oyunaBasla(){ oyun={soruNo:0, ilkDeneme:0, deneme:0, aktif:null}; ekranGoster('oyunEkrani'); yeniSoru(); }
+function yeniSoru(){
+  oyun.soruNo++; oyun.deneme=0;
+  oyun.aktif=soruUret();
+  document.getElementById('ilerleme').textContent='Soru '+oyun.soruNo+' / '+TOPLAM_SORU;
+  document.getElementById('soruGorsel').innerHTML=oyun.aktif.gorsel||'';
+  document.getElementById('soruMetin').textContent=oyun.aktif.metin;
+  document.getElementById('geriBildirim').textContent='';
+  const kutu=document.getElementById('secenekler'); kutu.innerHTML='';
+  oyun.aktif.secenekler.forEach(d=>{
+    const b=document.createElement('button');
+    b.className='secenek-btn'+(String(d).length>8?' uzun':'');
+    b.textContent=oyun.aktif.goster?oyun.aktif.goster(d):d;
+    b.onclick=()=>cevapla(b,d); kutu.appendChild(b);
+  });
+}
+function cevapla(btn,deger){
+  if(deger===oyun.aktif.cevap){
+    playCorrectSound(); btn.classList.add('dogru');
+    document.querySelectorAll('.secenek-btn').forEach(b=>b.disabled=true);
+    if(oyun.deneme===0) oyun.ilkDeneme++;
+    document.getElementById('geriBildirim').textContent=['Süpersin! 🌟','Harikasın! 👏','İşte bu!','Çok güzel!'][rasgele(0,3)];
+    setTimeout(()=> oyun.soruNo>=TOPLAM_SORU ? oyunBitti() : yeniSoru(), 950);
+  } else {
+    playWrongSound(); btn.classList.add('elendi'); btn.disabled=true; oyun.deneme++;
+    if(oyun.deneme>=3){
+      document.querySelectorAll('.secenek-btn').forEach(b=>{ b.disabled=true;
+        if(b.textContent===String(oyun.aktif.goster?oyun.aktif.goster(oyun.aktif.cevap):oyun.aktif.cevap)) b.classList.add('dogru'); });
+      document.getElementById('geriBildirim').textContent='Doğru cevap buymuş. Sorun değil, devam! 💙';
+      setTimeout(()=> oyun.soruNo>=TOPLAM_SORU ? oyunBitti() : yeniSoru(), 1600);
+    } else {
+      document.getElementById('geriBildirim').textContent='Bu değil, tekrar dene! 💪';
+    }
+  }
+}
+function oyunBitti(){
+  playWinSound();
+  const oran=oyun.ilkDeneme/TOPLAM_SORU;
+  const yildiz=oran>=0.9?3:oran>=0.6?2:1;
+  try{ const d=decodeURIComponent(location.pathname.split('/').pop())||'oyun.html';
+    const kayit=JSON.parse(localStorage.getItem('oyunFabrikasiIlerleme')||'{}');
+    if(!kayit[d]||kayit[d]<yildiz){ kayit[d]=yildiz; localStorage.setItem('oyunFabrikasiIlerleme',JSON.stringify(kayit)); } }catch(e){}
+  document.getElementById('bitisMesaj').textContent='Sayı Denizi\'ndeki bütün sayıları okudun!';
+  document.getElementById('bitisYildiz').textContent='⭐'.repeat(yildiz)+'☆'.repeat(3-yildiz);
+  document.getElementById('bitisSkor').textContent='İlk denemede doğru: '+oyun.ilkDeneme+' / '+TOPLAM_SORU;
+  ekranGoster('bitisEkrani'); konfetiYagdir();
+}
+function konfetiYagdir(){
+  const renkler=['#ff6b6b','#ffd43b','#51cf66','#4dabf7','#b197fc','#ff922b'];
+  const kap=document.getElementById('game');
+  for(let i=0;i<80;i++){ const k=document.createElement('div'); k.className='konfeti';
+    k.style.left=rasgele(0,100)+'%'; k.style.width=rasgele(6,12)+'px'; k.style.height=rasgele(8,16)+'px';
+    k.style.background=renkler[rasgele(0,renkler.length-1)];
+    k.style.animationDuration=(rasgele(20,40)/10)+'s'; k.style.animationDelay=(rasgele(0,12)/10)+'s';
+    kap.appendChild(k); setTimeout(()=>k.remove(),6000); }
+}
+document.getElementById('girisGorsel').innerHTML = GIRIS_GORSEL;
+</script>
+</body>
+</html>

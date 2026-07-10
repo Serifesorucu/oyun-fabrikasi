@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oyun Fabrikası</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:"Comic Sans MS", cursive; }
+  html,body { height:100%; overflow:hidden; }
+  body {
+    background-color:#7ec8e3;
+    background-image:url('1.png');
+    background-size:cover; background-position:center;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #app {
+    width:60%; height:96vh; max-height:96vh;
+    background:linear-gradient(180deg,#e6f7ff 0%,#c9ecff 55%,#bfe9d8 100%);
+    border:6px solid #1d7fb8; border-radius:24px;
+    box-shadow:0 12px 30px rgba(0,40,80,.35);
+    display:flex; flex-direction:column; overflow:hidden; position:relative;
+  }
+  @media (max-width:1000px){ #app{ width:92%; } }
+
+  .ekran { display:none; flex:1; flex-direction:column; align-items:center;
+           padding:clamp(10px,2vh,22px); text-align:center; overflow:hidden; min-height:0; }
+  .ekran.aktif { display:flex; }
+  h1 { color:#0b5d8a; font-size:clamp(22px,3.2vw,40px); text-shadow:2px 2px 0 #fff; }
+  h2 { color:#0b5d8a; font-size:clamp(16px,2.2vw,26px); }
+  .alt-yazi { color:#14608c; font-size:clamp(12px,1.5vw,17px); margin:clamp(4px,.8vh,10px) 0; }
+
+  .geri-satir { width:100%; display:flex; align-items:center; gap:10px; margin-bottom:clamp(4px,.8vh,8px); }
+  .geri-btn {
+    background:#fff; color:#0b5d8a; border:3px solid #1d7fb8; border-radius:12px; cursor:pointer;
+    padding:clamp(4px,.8vh,8px) clamp(10px,1.4vw,16px); font-size:clamp(12px,1.4vw,16px); font-weight:bold;
+  }
+  .geri-btn:hover { background:#e3f3fc; }
+
+  /* Sınıf kartları */
+  .sinif-izgara { display:grid; grid-template-columns:1fr 1fr; gap:clamp(10px,1.6vw,20px);
+                  width:min(90%,560px); flex:1; align-content:center; }
+  .sinif-kart {
+    background:#fff; border:4px solid #1d7fb8; border-radius:20px; cursor:pointer;
+    padding:clamp(14px,2.4vh,26px); transition:transform .12s;
+  }
+  .sinif-kart:hover { transform:scale(1.05); background:#fff8dc; border-color:#fab005; }
+  .sinif-kart .buyuk { font-size:clamp(28px,4vw,46px); font-weight:bold; color:#0b5d8a; }
+  .sinif-kart .kucuk { font-size:clamp(11px,1.3vw,14px); color:#14608c; margin-top:4px; }
+
+  /* Harita */
+  #haritaSvg { width:100%; max-width:860px; flex:1; min-height:0; }
+  .ada { cursor:pointer; }
+  .ada:hover .ada-zemin { filter:brightness(1.1); }
+
+  /* Çıktı listesi */
+  #listeKutu {
+    width:100%; flex:1; min-height:0; overflow-y:auto; padding:4px clamp(4px,.8vw,10px);
+    display:flex; flex-direction:column; gap:clamp(6px,1vh,10px);
+  }
+  #listeKutu::-webkit-scrollbar { width:10px; }
+  #listeKutu::-webkit-scrollbar-thumb { background:#8fc6e6; border-radius:999px; }
+  .cikti-kart {
+    background:#fff; border:3px solid #9fd3ee; border-radius:14px;
+    display:flex; align-items:center; gap:clamp(8px,1.2vw,14px);
+    padding:clamp(8px,1.2vh,12px) clamp(10px,1.4vw,16px); text-align:left; flex:0 0 auto;
+  }
+  .cikti-metin { flex:1; min-width:0; }
+  .cikti-baslik { font-weight:bold; color:#0b5d8a; font-size:clamp(12px,1.5vw,16px); }
+  .cikti-kod { color:#7ba7c2; font-size:clamp(10px,1.1vw,12px); }
+  .cikti-oyun { color:#2f9e44; font-size:clamp(10px,1.2vw,13px); font-weight:bold; }
+  .oyna-btn {
+    background:linear-gradient(180deg,#51cf66,#2f9e44); color:#fff; border:3px solid #237032;
+    border-radius:12px; cursor:pointer; white-space:nowrap;
+    padding:clamp(6px,1vh,10px) clamp(12px,1.8vw,22px);
+    font-size:clamp(12px,1.5vw,17px); font-weight:bold; box-shadow:0 3px 0 #1a5526;
+  }
+  .oyna-btn:hover { transform:translateY(-2px); }
+  .yakinda {
+    background:#e9ecef; color:#868e96; border:3px solid #ced4da; border-radius:12px;
+    padding:clamp(6px,1vh,10px) clamp(12px,1.8vw,22px); white-space:nowrap;
+    font-size:clamp(12px,1.5vw,17px); font-weight:bold;
+  }
+  .rozet {
+    background:#ffd43b; color:#5a3d00; border:2px solid #d68f00; border-radius:999px;
+    padding:2px 12px; font-weight:bold; font-size:clamp(11px,1.3vw,14px);
+  }
+
+  /* Canlı harita animasyonları */
+  @keyframes salla { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+  .ada-sallan { animation:salla 4.5s ease-in-out infinite; }
+  @keyframes bulutKay { from{transform:translateX(0)} to{transform:translateX(1080px)} }
+  .bulut { animation:bulutKay linear infinite; }
+  @keyframes yunusYuz { 0%,100%{transform:translate(0,0)} 25%{transform:translate(28px,-9px)} 50%{transform:translate(56px,0)} 75%{transform:translate(28px,7px)} }
+  .yunus-yuz { animation:yunusYuz 9s ease-in-out infinite; }
+  @keyframes bayrakDalga { 0%,100%{transform:skewY(0deg)} 50%{transform:skewY(-7deg)} }
+  .bayrak-dalga { animation:bayrakDalga 1.6s ease-in-out infinite; }
+  /* Koleksiyon kartları */
+  #kolKutu { width:100%; flex:1; min-height:0; overflow-y:auto; display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:clamp(8px,1.2vw,14px); padding:6px; }
+  #kolKutu::-webkit-scrollbar { width:10px; }
+  #kolKutu::-webkit-scrollbar-thumb { background:#8fc6e6; border-radius:999px; }
+  .kart { background:#fff; border:3px solid #9fd3ee; border-radius:16px; padding:8px; text-align:center; }
+  .kart svg { width:78%; height:auto; max-height:88px; }
+  .kart.kilitli { filter:grayscale(1); opacity:.55; }
+  .kart .kad { font-weight:bold; color:#0b5d8a; font-size:clamp(11px,1.2vw,14px); }
+  .kart .koy { color:#7ba7c2; font-size:clamp(9px,1vw,12px); }
+  .kart .yil { font-size:clamp(12px,1.4vw,15px); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 1) SINIF SEÇİMİ -->
+  <div class="ekran aktif" id="sinifEkrani">
+    <h1>🏭 Oyun Fabrikası</h1>
+    <p class="alt-yazi">Matematik Adaları'na hoş geldin! Önce sınıfını seç.</p>
+    <div class="sinif-izgara" id="sinifIzgara"></div>
+    <button class="ikincil-btn" onclick="playClickSound(); koleksiyonKur(); ekranGoster('kolEkrani')">🃏 Koleksiyonum</button>
+  </div>
+
+  <!-- 2) ADA HARİTASI -->
+  <div class="ekran" id="haritaEkrani">
+    <div class="geri-satir">
+      <button class="geri-btn" onclick="playClickSound(); ekranGoster('sinifEkrani')">◀ Sınıflar</button>
+      <h2 id="haritaBaslik"></h2>
+    </div>
+    <svg id="haritaSvg" viewBox="0 0 860 400" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <!-- 3) ÇIKTI / OYUN LİSTESİ -->
+  <div class="ekran" id="listeEkrani">
+    <div class="geri-satir">
+      <button class="geri-btn" onclick="playClickSound(); haritaKur(seciliSinif); ekranGoster('haritaEkrani')">◀ Harita</button>
+      <h2 id="listeBaslik"></h2>
+      <span class="rozet" id="listeRozet"></span>
+    </div>
+    <div id="listeKutu"></div>
+  </div>
+
+  <!-- 4) KOLEKSİYON -->
+  <div class="ekran" id="kolEkrani">
+    <div class="geri-satir">
+      <button class="geri-btn" onclick="playClickSound(); sinifEkraniKur(); ekranGoster('sinifEkrani')">◀ Sınıflar</button>
+      <h2>Deniz Dostları Koleksiyonum</h2>
+      <span class="rozet" id="kolRozet"></span>
+    </div>
+    <div id="kolKutu"></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   OYUN FABRİKASI — MERKEZ DOSYASI
+   =====================================================================
+   ŞERİFE HANIM, OYUN EKLEMEK İÇİN YALNIZCA AŞAĞIDAKİ "OYUNLAR" LİSTESİNİ
+   DÜZENLEYİN. Kural:
+     "KAZANIM KODU": { ad: "Oyunun Adı", dosya: "dosya-adi.html" },
+   - Bu merkez dosyası, oyun dosyalarıyla AYNI KLASÖRDE olmalıdır.
+   - Bir kazanıma oyun eklediğinizde listede "Oyna" düğmesi belirir.
+   - Aynı kazanıma birden fazla oyun için köşeli parantez kullanın:
+     "MAT.3.3.2": [ {ad:"Oyun 1", dosya:"a.html"}, {ad:"Oyun 2", dosya:"b.html"} ],
+   ===================================================================== */
+const OYUNLAR = {
+  "MAT.1.1.1": { ad: "Sayı Çiftliği", dosya: "sayi-ciftligi.html" },
+  "MAT.2.1.1": { ad: "Onluk Bahçesi", dosya: "onluk-bahcesi.html" },
+  "MAT.3.1.1": { ad: "Sayı Denizi", dosya: "sayi-denizi.html" },
+  "MAT.4.1.1": { ad: "Sayılar Şehri", dosya: "sayilar-sehri.html" },
+  "MAT.3.2.3": { ad: "Matematik Adaları", dosya: "matematik-adalari.html" },
+  // "MAT.3.3.1": { ad: "Cisimler Şehri", dosya: "cisimler-sehri.html" },
+  // "MAT.3.3.2": { ad: "Şekil Avı", dosya: "sekil-avi.html" },
+};
+
+/* Kazanım kodları listede görünsün mü? (true = görünür, false = gizli) */
+const KOD_GOSTER = true;
+
+/* ---- Ada (tema) tanımları: alan numarası → ada ---- */
+const ADALAR = [
+  { alan:1, ad:"Sayılar Adası",   tamAd:"Sayılar ve Nicelikler",              renk:"#ffd43b", koyu:"#d68f00" },
+  { alan:2, ad:"İşlemler Adası",  tamAd:"İşlemlerden Cebirsel Düşünmeye",     renk:"#74c0fc", koyu:"#1d7fb8" },
+  { alan:3, ad:"Geometri Adası",  tamAd:"Nesnelerin Geometrisi",              renk:"#8ce99a", koyu:"#2f9e44" },
+  { alan:4, ad:"Veri Adası",      tamAd:"Veriye Dayalı Araştırma",            renk:"#e599f7", koyu:"#9c36b5" },
+];
+
+/* ---- 111 öğrenme çıktısı: [sınıf, alan, kod, kısa başlık] ---- */
+const CIKTILAR = [
+[1,1,"MAT.1.1.1","Rakamlar ve 20'ye kadar sayılarla nicelikleri temsil etme"],
+[1,1,"MAT.1.1.2","Sayarken parçalar arası ilişki (onluk-birlik hazırlık)"],
+[1,1,"MAT.1.1.3","Sıra sayıları"],
+[1,1,"MAT.1.1.4","Nicelikleri çok / az / eşit ile karşılaştırma"],
+[1,1,"MAT.1.1.5","100'e kadar ileriye, 20'den geriye ritmik sayma"],
+[1,1,"MAT.1.1.6","Artan / azalan sayı ve şekil örüntüleri"],
+[1,1,"MAT.1.1.7","20'ye kadar nesne sayısını tahmin etme"],
+[1,1,"MAT.1.1.8","Standart olmayan araçlarla uzunluk ve kütle ölçme"],
+[1,1,"MAT.1.1.9","Paraların temsil ettiği büyüklükler"],
+[1,2,"MAT.1.2.1","Günlük yaşamdaki toplama ve çıkarma işlemleri"],
+[1,2,"MAT.1.2.2","Toplama-çıkarma sonucunu tahmin etme ve zihinden işlem"],
+[1,2,"MAT.1.2.3","Eşit işaretinin anlamı"],
+[1,2,"MAT.1.2.4","Toplama ve çıkarma işlemlerinin ilişkisi"],
+[1,3,"MAT.1.3.1","Nesneleri yuvarlak / köşeli olarak listeleme"],
+[1,3,"MAT.1.3.2","Üçgen, kare, dikdörtgen ve çemberi sınıflama"],
+[1,3,"MAT.1.3.3","Yer, yön ve konum kavramları"],
+[1,3,"MAT.1.3.4","Yönergelerle hedefe ulaşma"],
+[1,3,"MAT.1.3.5","Nesnelerin eşliğini belirleme"],
+[1,4,"MAT.1.4.1","Çetele, sıklık tablosu ve nesne grafiği"],
+[2,1,"MAT.2.1.1","İki basamaklı sayıların temsilleri"],
+[2,1,"MAT.2.1.2","İki basamaklı sayıları çözümleme ve basamak kavramı"],
+[2,1,"MAT.2.1.3","Sayıları karşılaştırma ve sıralama"],
+[2,1,"MAT.2.1.4","İleriye / geriye ritmik saymalar"],
+[2,1,"MAT.2.1.5","Sayı ve şekil örüntülerine dayalı çıkarım"],
+[2,1,"MAT.2.1.6","Bütün, yarım ve çeyrek ilişkisi"],
+[2,1,"MAT.2.1.7","Standart uzunluk ve kütle ölçme araçları"],
+[2,1,"MAT.2.1.8","Uzunluk ve kütleyi tahmin edip ölçme"],
+[2,1,"MAT.2.1.9","Para değerleri ve TL-kuruş dönüşümleri"],
+[2,1,"MAT.2.1.10","Saat ve takvim okuma"],
+[2,1,"MAT.2.1.11","Zaman ölçüm birimleri arasındaki ilişki"],
+[2,2,"MAT.2.2.1","Günlük yaşam problemleri (dört işlem)"],
+[2,2,"MAT.2.2.2","Toplama-çıkarma sonucunu tahmin ve zihinden işlem"],
+[2,2,"MAT.2.2.3","Toplama ve çıkarma işlemlerinin ilişkisi"],
+[2,2,"MAT.2.2.4","Çarpma işlemini tekrarlı toplama ile anlamlandırma"],
+[2,2,"MAT.2.2.5","Bölme işlemini ardışık çıkarma ile anlamlandırma"],
+[2,2,"MAT.2.2.6","Dört işlem bağlamında eşitliği yorumlama"],
+[2,3,"MAT.2.3.1","Nesneleri biçimsel özelliklerine göre tasnif etme"],
+[2,3,"MAT.2.3.2","Geometrik yapılardaki cisimler ve yapı modelleri"],
+[2,3,"MAT.2.3.3","Üçgen, kare, dikdörtgen ve çemberle modeller"],
+[2,3,"MAT.2.3.4","Yön ve büyüklük değişse de biçim özellikleri değişmez"],
+[2,3,"MAT.2.3.5","Standart olmayan araçlarla sıvı ölçme"],
+[2,3,"MAT.2.3.6","Mesafe ve yön stratejisiyle hedefe ulaşma"],
+[2,3,"MAT.2.3.7","Simetrik şekilleri ayırt etme"],
+[2,4,"MAT.2.4.1","Çetele, sıklık tablosu ve şekil grafiği"],
+[3,1,"MAT.3.1.1","Üç basamaklı sayıları okuma ve yazma"],
+[3,1,"MAT.3.1.2","Sayı basamakları ve basamak değeri"],
+[3,1,"MAT.3.1.3","Sayıları karşılaştırma ve sıralama"],
+[3,1,"MAT.3.1.4","Atlayarak sayma ve sayı örüntüleri"],
+[3,1,"MAT.3.1.5","Tek ve çift sayılar"],
+[3,1,"MAT.3.1.6","Kesir gösterimleri (bütün-parça ilişkisi)"],
+[3,1,"MAT.3.1.7","Birim kesir kavramı"],
+[3,1,"MAT.3.1.8","Pay ve payda arasındaki ilişki"],
+[3,1,"MAT.3.1.9","Analog ve dijital saatleri okuma ve yazma"],
+[3,1,"MAT.3.1.10","Saat, dakika, saniye dönüşümleri"],
+[3,1,"MAT.3.1.11","Olayların oluş sürelerini değerlendirme"],
+[3,1,"MAT.3.1.12","Uzunluk birimleri: mm, cm, m, km"],
+[3,1,"MAT.3.1.13","Uzunluk birimlerinde dönüşüm"],
+[3,1,"MAT.3.1.14","Kütle birimleri: gram, kilogram, ton"],
+[3,1,"MAT.3.1.15","Kütle birimlerinde dönüşüm"],
+[3,1,"MAT.3.1.16","Para birimlerini kullanma ve çevirme"],
+[3,2,"MAT.3.2.1","Toplama sonucunu tahmin etme ve zihinden işlem"],
+[3,2,"MAT.3.2.2","Çıkarma sonucunu tahmin etme ve zihinden işlem"],
+[3,2,"MAT.3.2.3","Üç basamaklı sayılarla toplama ve çıkarma"],
+[3,2,"MAT.3.2.4","Çarpma işlemini çözümleme ve muhakeme"],
+[3,2,"MAT.3.2.5","Bölme işlemini çözümleme ve muhakeme"],
+[3,2,"MAT.3.2.6","Dört işlem yönergelerini takip etme"],
+[3,2,"MAT.3.2.7","Günlük yaşam problemleri (dört işlem)"],
+[3,2,"MAT.3.2.8","Eşitliğin farklı anlamlarını yorumlama"],
+[3,3,"MAT.3.3.1","Geometrik cisimlerin köşe, yüz ve ayrıt özellikleri"],
+[3,3,"MAT.3.3.2","Şekilleri kenar sayısına göre sınıflama"],
+[3,3,"MAT.3.3.3","Araç gereçle geometrik cisim ve şekil çizme"],
+[3,3,"MAT.3.3.4","Çevre uzunluğunu tahmin etme ve ölçme"],
+[3,3,"MAT.3.3.5","Standart birimlerle sıvı ölçme"],
+[3,3,"MAT.3.3.6","Birden fazla simetri doğrusunu çözümleme"],
+[3,3,"MAT.3.3.7","Parçası verilen simetrik şekli tamamlama"],
+[3,3,"MAT.3.3.8","Kodlama stratejisiyle simetri oluşturma"],
+[3,4,"MAT.3.4.1","Çetele, sıklık tablosu ve nokta grafiği"],
+[4,1,"MAT.4.1.1","Altı basamaklıya kadar sayıları okuma ve yazma"],
+[4,1,"MAT.4.1.2","Bölük, basamak ve basamak değeri"],
+[4,1,"MAT.4.1.3","Sayıları karşılaştırma ve sıralama"],
+[4,1,"MAT.4.1.4","Sayı örüntülerini çözümleme ve sürdürme"],
+[4,1,"MAT.4.1.5","Sayıları yuvarlama ve büyüklük tahmini"],
+[4,1,"MAT.4.1.6","Kesir çeşitleri: basit, bileşik, tam sayılı"],
+[4,1,"MAT.4.1.7","Denk kesir kavramı"],
+[4,1,"MAT.4.1.8","Kesirleri karşılaştırma ve sıralama"],
+[4,1,"MAT.4.1.9","Kesirlerde parça-bütün ilişkisi"],
+[4,1,"MAT.4.1.10","Paydaları eşit kesirlerle toplama ve çıkarma"],
+[4,1,"MAT.4.1.11","Uzunluk birimlerinin dönüşümleri"],
+[4,1,"MAT.4.1.12","Kütle birimlerinin dönüşümleri"],
+[4,1,"MAT.4.1.13","Sıvı ölçme birimleri: litre ve mililitre"],
+[4,2,"MAT.4.2.1","Zihinden toplama ve çıkarma"],
+[4,2,"MAT.4.2.2","Dört basamaklı sayılarla toplama ve çıkarma"],
+[4,2,"MAT.4.2.3","Çarpma işlemini çözümleme ve tahmin"],
+[4,2,"MAT.4.2.4","Bölme işlemini çözümleme ve tahmin"],
+[4,2,"MAT.4.2.5","10, 100 ve 1000 ile kısa yoldan çarpma ve bölme"],
+[4,2,"MAT.4.2.6","Çarpma ve bölme arasındaki ilişki"],
+[4,2,"MAT.4.2.7","Dört işlem yönergeleri oluşturma"],
+[4,2,"MAT.4.2.8","Günlük yaşam problemleri (dört işlem)"],
+[4,2,"MAT.4.2.9","Problem kurma ve eşitliği yorumlama"],
+[4,3,"MAT.4.3.1","Geometrik cisimlerin farklı açınımları"],
+[4,3,"MAT.4.3.2","Üçgen, kare ve dikdörtgenin köşe-kenar özellikleri"],
+[4,3,"MAT.4.3.3","Çevre uzunluğu ölçmede araç kullanma"],
+[4,3,"MAT.4.3.4","Standart olmayan birimle alan tahmini"],
+[4,3,"MAT.4.3.5","Açıyı dönme miktarı olarak yorumlama"],
+[4,3,"MAT.4.3.6","Açı ölçümünde standart araçların gerekliliği"],
+[4,3,"MAT.4.3.7","Açıları dar / dik / geniş olarak sınıflama"],
+[4,3,"MAT.4.3.8","Doğruya göre simetri (ayna simetrisi)"],
+[4,3,"MAT.4.3.9","Şeklin doğruya göre simetrisini oluşturma"],
+[4,3,"MAT.4.3.10","Geometrik yapılar için kodlama stratejisi"],
+[4,4,"MAT.4.4.1","Olasılık: imkânsız / olabilir / kesin"],
+[4,4,"MAT.4.4.2","İki veri grubuyla istatistiksel araştırma"],
+];
+
+/* ============== SES (Web Audio API) ============== */
+let _actx=null;
+function sesCtx(){ if(!_actx) _actx=new (window.AudioContext||window.webkitAudioContext)(); return _actx; }
+function nota(f,s,t,v,g){ const c=sesCtx(),o=c.createOscillator(),gn=c.createGain();
+  o.type=t; o.frequency.value=f; gn.gain.setValueAtTime(v,c.currentTime+g);
+  gn.gain.exponentialRampToValueAtTime(.001,c.currentTime+g+s);
+  o.connect(gn); gn.connect(c.destination); o.start(c.currentTime+g); o.stop(c.currentTime+g+s+.05); }
+function playClickSound(){ nota(640,.09,'triangle',.12,0); }
+function playOpenSound(){ nota(523,.12,'sine',.14,0); nota(784,.16,'sine',.14,.1); }
+
+/* ============== DURUM & YARDIMCILAR ============== */
+let seciliSinif = 1;
+let sonListe = null;
+function ekranGoster(id){
+  document.querySelectorAll('.ekran').forEach(e=>e.classList.remove('aktif'));
+  document.getElementById(id).classList.add('aktif');
+}
+function oyunlari(kod){
+  const k = OYUNLAR[kod];
+  if(!k) return [];
+  return Array.isArray(k) ? k : [k];
+}
+function adaCiktilari(sinif, alan){ return CIKTILAR.filter(c=>c[0]===sinif && c[1]===alan); }
+
+/* ============== İLERLEME (tarayıcı hafızası) ============== */
+function ilerlemeOku(){ try{ return JSON.parse(localStorage.getItem('oyunFabrikasiIlerleme')||'{}'); }catch(e){ return {}; } }
+function oyunYildiz(dosya){ const k=ilerlemeOku(); return k[dosya]||0; }
+function ciktiTamam(kod){ return oyunlari(kod).some(o=>oyunYildiz(o.dosya)>0); }
+
+/* ============== SINIF EKRANI ============== */
+function sinifEkraniKur(){
+  const iz = document.getElementById('sinifIzgara');
+  iz.innerHTML = '';
+  [1,2,3,4].forEach(s=>{
+    const liste = CIKTILAR.filter(c=>c[0]===s);
+    const oyunlu = liste.filter(c=>oyunlari(c[2]).length>0);
+    const tamam = oyunlu.filter(c=>ciktiTamam(c[2])).length;
+    const d = document.createElement('div');
+    d.className = 'sinif-kart';
+    d.innerHTML = `<div class="buyuk">${s}. Sınıf</div>
+                   <div class="kucuk">${liste.length} kazanım • ${oyunlu.length} oyun hazır${tamam?` • ${tamam} bitti ⭐`:''}</div>`;
+    d.onclick = ()=>{ playClickSound(); seciliSinif=s; haritaKur(s); ekranGoster('haritaEkrani'); };
+    iz.appendChild(d);
+  });
+}
+sinifEkraniKur();
+
+/* ============== ADA HARİTASI ============== */
+function haritaKur(sinif){
+  document.getElementById('haritaBaslik').textContent = sinif + '. Sınıf Adaları';
+  const konum = [[190,120],[640,110],[220,300],[660,290]];
+  let s = `<defs><radialGradient id="dg" cx="50%" cy="40%">
+    <stop offset="0%" stop-color="#74c0fc"/><stop offset="100%" stop-color="#339af0"/></radialGradient></defs>
+  <rect x="0" y="0" width="860" height="400" rx="20" fill="url(#dg)"/>`;
+  [[34,'0s','42s'],[74,'-16s','52s'],[368,'-30s','46s']].forEach(b=>{
+    s += `<g class="bulut" style="animation-duration:${b[2]};animation-delay:${b[1]}"><g transform="translate(-120,${b[0]})">
+      <ellipse cx="0" cy="0" rx="36" ry="14" fill="#fff" opacity=".85"/>
+      <ellipse cx="26" cy="-8" rx="24" ry="11" fill="#fff" opacity=".85"/></g></g>`;
+  });
+  s += `<g transform="translate(390,206)"><g class="yunus-yuz">
+    <path d="M0 14 Q10 0 26 3 Q40 6 44 14 Q38 22 24 21 Q8 20 0 14 Z" fill="#4dabf7" stroke="#1d7fb8" stroke-width="2"/>
+    <path d="M22 3 L26 -4 L30 4 Z" fill="#4dabf7" stroke="#1d7fb8" stroke-width="2"/>
+    <circle cx="36" cy="11" r="1.8" fill="#0b3d5c"/></g></g>`;
+  ADALAR.forEach((ada,i)=>{
+    const k = konum[i];
+    const liste = adaCiktilari(sinif, ada.alan);
+    const oyunlu = liste.filter(c=>oyunlari(c[2]).length>0);
+    const tamam = oyunlu.filter(c=>ciktiTamam(c[2])).length;
+    const fetih = oyunlu.length>0 && tamam===oyunlu.length;
+    s += `<g class="ada" onclick="playClickSound(); listeKur(${sinif},${ada.alan}); ekranGoster('listeEkrani')"
+          transform="translate(${k[0]},${k[1]})"><g class="ada-sallan" style="animation-delay:-${(i*1.2).toFixed(1)}s">
+      <ellipse class="ada-zemin" cx="0" cy="26" rx="140" ry="52" fill="${ada.renk}"
+        stroke="${fetih?'#f4b400':ada.koyu}" stroke-width="${fetih?6:4}"/>
+      <path d="M-70 -30 q-4 30 2 52 M-70 -30 q-24 -10 -36 6 M-70 -30 q6 -20 26 -16 M-70 -30 q20 -2 24 16"
+            stroke="#2f9e44" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <line x1="-70" y1="-30" x2="-66" y2="26" stroke="#a0522d" stroke-width="7" stroke-linecap="round"/>
+      ${fetih?`<line x1="-104" y1="-58" x2="-104" y2="4" stroke="#5a3d00" stroke-width="5" stroke-linecap="round"/>
+        <g class="bayrak-dalga"><path d="M-104 -58 L-66 -47 L-104 -36 Z" fill="#e03131" stroke="#a61e1e" stroke-width="2"/></g>`:''}
+      <text x="16" y="10" text-anchor="middle" font-size="22" font-weight="bold" fill="#0b3d5c"
+            font-family="Comic Sans MS, cursive">${ada.ad}</text>
+      <text x="16" y="40" text-anchor="middle" font-size="15" fill="#14507a"
+            font-family="Comic Sans MS, cursive">${liste.length} kazanım • ${oyunlu.length} oyun${fetih?' • Fethedildi! 🚩':(tamam?` • ${tamam} bitti`:'')}</text>
+    </g></g>`;
+  });
+  document.getElementById('haritaSvg').innerHTML = s;
+}
+
+/* ============== ÇIKTI / OYUN LİSTESİ ============== */
+function listeKur(sinif, alan){
+  sonListe = [sinif, alan];
+  const ada = ADALAR.find(a=>a.alan===alan);
+  const liste = adaCiktilari(sinif, alan);
+  const oyunlu = liste.filter(c=>oyunlari(c[2]).length>0);
+  const tamam = oyunlu.filter(c=>ciktiTamam(c[2])).length;
+  document.getElementById('listeBaslik').textContent = sinif + '. Sınıf • ' + ada.tamAd;
+  document.getElementById('listeRozet').textContent = oyunlu.length + ' / ' + liste.length + ' oyun' + (tamam?' • '+tamam+' bitti':'');
+  const kutu = document.getElementById('listeKutu');
+  kutu.innerHTML = '';
+  liste.forEach(c=>{
+    const oyn = oyunlari(c[2]);
+    const kart = document.createElement('div');
+    kart.className = 'cikti-kart';
+    let sag = '';
+    if (oyn.length === 0){
+      sag = `<span class="yakinda">Yakında 🌱</span>`;
+    } else {
+      sag = oyn.map(o=>`<button class="oyna-btn" onclick="oyunAc('${o.dosya.replace(/'/g,"\\'")}')">Oyna ▶</button>`).join('');
+    }
+    const etiket = oyn.map(o=>{
+      const y = oyunYildiz(o.dosya);
+      return o.ad + (y>0 ? ' ' + '⭐'.repeat(y) : '');
+    }).join(' • ');
+    kart.innerHTML = `<div class="cikti-metin">
+        <div class="cikti-baslik">${c[3]}</div>
+        ${KOD_GOSTER ? `<div class="cikti-kod">${c[2]}</div>` : ''}
+        ${oyn.length ? `<div class="cikti-oyun">🎮 ${etiket}</div>` : ''}
+      </div>${sag}`;
+    kutu.appendChild(kart);
+  });
+}
+function oyunAc(dosya){
+  playOpenSound();
+  window.open(dosya, '_blank');
+}
+
+/* ============== DENİZ DOSTLARI KOLEKSİYONU ============== */
+const DOSTLAR = [
+ {ad:'Neşeli Yengeç', ciz:()=>'<svg viewBox="0 0 120 100"><circle cx="16" cy="18" r="9" fill="#ff922b" stroke="#e8590c" stroke-width="3"/><circle cx="104" cy="18" r="9" fill="#ff922b" stroke="#e8590c" stroke-width="3"/><path d="M20 30 q-10 -8 -4 -18 M100 30 q10 -8 4 -18" stroke="#e8590c" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="60" cy="60" rx="38" ry="28" fill="#ff922b" stroke="#e8590c" stroke-width="4"/><circle cx="48" cy="52" r="5" fill="#fff"/><circle cx="48" cy="52" r="2.5" fill="#222"/><circle cx="72" cy="52" r="5" fill="#fff"/><circle cx="72" cy="52" r="2.5" fill="#222"/><path d="M50 66 q10 9 20 0" stroke="#5c1010" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'},
+ {ad:'Sevimli Ahtapot', ciz:()=>'<svg viewBox="0 0 120 100"><ellipse cx="60" cy="42" rx="34" ry="30" fill="#b197fc" stroke="#7048e8" stroke-width="4"/><path d="M24 66 q-4 18 6 28 M40 66 q-4 18 6 28 M56 66 q-4 18 6 28 M72 66 q-4 18 6 28 M88 66 q-4 18 6 28" stroke="#7048e8" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="48" cy="40" r="6" fill="#fff"/><circle cx="48" cy="40" r="3" fill="#222"/><circle cx="72" cy="40" r="6" fill="#fff"/><circle cx="72" cy="40" r="3" fill="#222"/><path d="M50 54 q10 9 20 0" stroke="#5c1010" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'},
+ {ad:'Işıltılı Denizanası', ciz:()=>'<svg viewBox="0 0 120 100"><path d="M22 50 a38 34 0 0 1 76 0 z" fill="#63e6be" stroke="#0ca678" stroke-width="4"/><path d="M30 52 q-6 20 0 40 M45 52 q6 20 0 40 M60 52 q-6 20 0 40 M75 52 q6 20 0 40 M90 52 q-6 20 0 40" stroke="#0ca678" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="48" cy="38" r="5" fill="#fff"/><circle cx="48" cy="38" r="2.5" fill="#222"/><circle cx="72" cy="38" r="5" fill="#fff"/><circle cx="72" cy="38" r="2.5" fill="#222"/><path d="M50 46 q10 9 20 0" stroke="#5c1010" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'},
+ {ad:'Şen Balon Balığı', ciz:()=>'<svg viewBox="0 0 120 100"><ellipse cx="60" cy="50" rx="36" ry="32" fill="#ffe066" stroke="#e8b400" stroke-width="4"/><path d="M96 50 l16 -10 l0 20 z" fill="#ffd43b" stroke="#e8b400" stroke-width="3"/><circle cx="46" cy="44" r="6" fill="#fff"/><circle cx="46" cy="44" r="3" fill="#222"/><circle cx="70" cy="44" r="6" fill="#fff"/><circle cx="70" cy="44" r="3" fill="#222"/><path d="M48 60 q10 9 20 0" stroke="#5c1010" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'},
+ {ad:'Kral Deniz Yıldızı', ciz:()=>'<svg viewBox="0 0 120 110"><path d="M60 6 L72 40 L108 42 L80 64 L90 100 L60 80 L30 100 L40 64 L12 42 L48 40 Z" fill="#ff8787" stroke="#e03131" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="50" r="5" fill="#fff"/><circle cx="50" cy="50" r="2.5" fill="#222"/><circle cx="70" cy="50" r="5" fill="#fff"/><circle cx="70" cy="50" r="2.5" fill="#222"/><path d="M50 62 q10 9 20 0" stroke="#5c1010" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'},
+ {ad:'Zarif Denizatı', ciz:()=>'<svg viewBox="0 0 120 100"><path d="M62 12 q22 2 22 22 q0 16 -14 20 q10 6 8 18 q-2 14 -18 16 q8 -10 2 -16 q-8 -8 -6 -20 l-6 0 q-16 0 -16 -14 q0 -16 18 -16 q4 -8 10 -10 z" fill="#63e6be" stroke="#0ca678" stroke-width="3"/><circle cx="70" cy="27" r="3" fill="#0b3d5c"/><path d="M56 14 l-6 -8 M64 12 l0 -9 M72 14 l6 -7" stroke="#0ca678" stroke-width="3" stroke-linecap="round"/></svg>'},
+ {ad:'Bilge Kaplumbağa', ciz:()=>'<svg viewBox="0 0 120 100"><ellipse cx="56" cy="55" rx="34" ry="24" fill="#8ce99a" stroke="#2f9e44" stroke-width="4"/><path d="M38 48 l16 -10 l16 10 l-3 18 l-26 0 z" fill="#69db7c" stroke="#2f9e44" stroke-width="2"/><circle cx="95" cy="48" r="11" fill="#b2f2bb" stroke="#2f9e44" stroke-width="3"/><circle cx="98" cy="45" r="2.2" fill="#222"/><path d="M92 54 q5 3 9 0" stroke="#1b5e2c" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M30 74 l-8 8 M80 76 l7 9" stroke="#2f9e44" stroke-width="5" stroke-linecap="round"/></svg>'},
+ {ad:'Koca Balina', ciz:()=>'<svg viewBox="0 0 120 100"><path d="M12 58 Q30 30 66 34 Q100 38 106 58 Q92 76 60 74 Q28 72 12 58 Z" fill="#74c0fc" stroke="#1d7fb8" stroke-width="4"/><path d="M104 56 l14 -9 l-3 16 z" fill="#74c0fc" stroke="#1d7fb8" stroke-width="3"/><circle cx="34" cy="52" r="3" fill="#0b3d5c"/><path d="M30 40 q-2 -12 6 -16 M30 40 q2 -12 -6 -14" stroke="#1d7fb8" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M40 62 q8 6 16 0" stroke="#0b3d5c" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'}
+];
+function koleksiyonKur(){
+  const kutu = document.getElementById('kolKutu');
+  kutu.innerHTML = '';
+  const kodlar = Object.keys(OYUNLAR);
+  let kazanilan = 0, toplamKart = 0;
+  kodlar.forEach((kod,i)=>{
+    oyunlari(kod).forEach((o,j)=>{
+      toplamKart++;
+      const dost = DOSTLAR[(i+j) % DOSTLAR.length];
+      const y = oyunYildiz(o.dosya);
+      if (y>0) kazanilan++;
+      const d = document.createElement('div');
+      d.className = 'kart' + (y>0 ? '' : ' kilitli');
+      d.innerHTML = dost.ciz()
+        + '<div class="kad">' + (y>0 ? dost.ad : '???') + '</div>'
+        + '<div class="koy">' + o.ad + '</div>'
+        + '<div class="yil">' + (y>0 ? '⭐'.repeat(y) : '🔒') + '</div>';
+      kutu.appendChild(d);
+    });
+  });
+  document.getElementById('kolRozet').textContent = kazanilan + ' / ' + toplamKart + ' dost';
+}
+/* Oyundan dönünce sayaçları tazele */
+window.addEventListener('focus', ()=>{
+  if (document.getElementById('sinifEkrani').classList.contains('aktif')) sinifEkraniKur();
+  else if (document.getElementById('haritaEkrani').classList.contains('aktif')) haritaKur(seciliSinif);
+  else if (document.getElementById('listeEkrani').classList.contains('aktif') && sonListe) listeKur(sonListe[0], sonListe[1]);
+  else if (document.getElementById('kolEkrani').classList.contains('aktif')) koleksiyonKur();
+});
+</script>
+</body>
+</html>
